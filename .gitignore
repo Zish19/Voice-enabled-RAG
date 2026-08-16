@@ -1,0 +1,20 @@
+# Secrets and Environments
+.env
+.venv/
+env/
+venv/
+
+# Byte-compiled / cache files
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Temporary audio and logs
+temp_*.wav
+*.log
+scratch/
+# Heavy model binaries (auto-generated on first run)
+*.onnx
+pipeline/models/
+models/
