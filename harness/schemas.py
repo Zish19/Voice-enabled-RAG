@@ -16,7 +16,7 @@ class EmbedResponse(BaseModel):
 
 class RetrieveRequest(BaseModel):
     query_embedding: List[float]
-    top_k: int = 3
+    top_k: int = 10
 
 class Passage(BaseModel):
     passage_id: int

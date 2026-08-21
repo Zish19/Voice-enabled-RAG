@@ -6,19 +6,19 @@ from harness.error import RAGException, ErrorType
 
 class GeneratorComponent:
     def __init__(self):
-        self.api_key = os.environ.get("GROQ_API_KEY") or os.environ.get("CEREBRAS_API_KEY")
+        self.api_key = os.environ.get("GROQ_API_KEY")
         if not self.api_key:
             raise ValueError("GROQ_API_KEY environment variable not set")
         
-        self.url = "https://api.groq.com/openai/v1/chat/completions"
-        self.model_name = "llama-3.1-8b-instant"
+        self.url = os.environ.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1/chat/completions")
+        self.model_name = os.environ.get("GROQ_MODEL") or os.environ.get("LLM_MODEL") or "openai/gpt-oss-20b"
         
         self.client = httpx.AsyncClient(
             headers={
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json"
             },
-            timeout=httpx.Timeout(2.0, connect=1.0)
+            timeout=httpx.Timeout(5.0, connect=2.0)
         )
         
     @retry(stop=stop_after_attempt(2), wait=wait_fixed(0.1))
@@ -44,7 +44,8 @@ class GeneratorComponent:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
                 ],
-                "max_tokens": 100,
+                "reasoning_effort": "low",
+                "max_completion_tokens": 1024,
                 "temperature": 0.1
             }
             
@@ -52,7 +53,12 @@ class GeneratorComponent:
             response.raise_for_status()
             
             data = response.json()
-            answer = data["choices"][0]["message"]["content"].strip()
+            message_obj = data["choices"][0]["message"]
+            answer = (message_obj.get("content") or "").strip()
+            
+            if not answer and message_obj.get("reasoning"):
+                # Fallback if content is unexpectedly empty but reasoning exists
+                answer = message_obj["reasoning"].strip()
             
             cited_ids = []
             for p in request.passages:
@@ -65,6 +71,9 @@ class GeneratorComponent:
                 answer = f"[Passage ID {top_p.passage_id}] {answer}"
                     
             return GenerateResponse(answer=answer, cited_ids=cited_ids)
+        except httpx.HTTPStatusError as e:
+            error_msg = f"HTTP {e.response.status_code}: {e.response.text}"
+            raise RAGException(ErrorType.LLM_ERROR, f"LLM error - {error_msg}")
         except httpx.TimeoutException:
             raise RAGException(ErrorType.LLM_TIMEOUT, "LLM timeout")
         except Exception as e:

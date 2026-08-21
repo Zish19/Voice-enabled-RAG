@@ -24,7 +24,7 @@ class Guardrails:
             
     @staticmethod
     def check_groundedness(response: GenerateResponse, retrieved_passages):
-        if response.answer.strip() == "NOT_FOUND":
+        if "NOT_FOUND" in response.answer:
             raise RAGException(ErrorType.GUARDRAIL_REFUSED, "Answer not found in retrieved context.")
             
         if not response.cited_ids:

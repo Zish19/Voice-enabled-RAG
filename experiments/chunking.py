@@ -33,7 +33,8 @@ def mean_pooling(model_output, attention_mask):
     return sum_embeddings / sum_mask
 
 class Embedder:
-    def __init__(self, model_dir="models/onnx-int8"):
+    def __init__(self, model_dir="pipeline/models/onnx-int8"):
+        # Load ONNX quantized model
         self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
         import onnxruntime as ort
         model_path = os.path.join(model_dir, "model_quantized.onnx")
