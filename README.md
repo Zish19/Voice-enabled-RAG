@@ -1,121 +1,149 @@
 <div align="center">
 
-# 🎙️ Voice-RAG MSMARCO-XI 🚀
-### *The Ultimate Multilingual Voice-Activated AI Knowledge Engine*
+# Voice-RAG MSMARCO-XI
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
-[![Gradio](https://img.shields.io/badge/Gradio-FF7C00?style=for-the-badge&logo=gradio&logoColor=white)](https://gradio.app/)
-[![Groq](https://img.shields.io/badge/Groq-000000?style=for-the-badge)](https://groq.com/)
-[![ONNX](https://img.shields.io/badge/ONNX-005CED?style=for-the-badge&logo=onnx&logoColor=white)](https://onnxruntime.ai/)
-[![FAISS](https://img.shields.io/badge/FAISS-1488C6?style=for-the-badge)](https://github.com/facebookresearch/faiss)
+**A voice-driven, multilingual Retrieval-Augmented Generation engine built for sub-second, fully cited answers.**
 
-*Speak your query, and let the AI find the truth at lightning speed.* ⚡
+[![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Gradio](https://img.shields.io/badge/Gradio-FF7C00?style=flat-square&logo=gradio&logoColor=white)](https://gradio.app/)
+[![Groq](https://img.shields.io/badge/Groq-000000?style=flat-square&logoColor=white)](https://groq.com/)
+[![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-005CED?style=flat-square&logo=onnx&logoColor=white)](https://onnxruntime.ai/)
+[![FAISS](https://img.shields.io/badge/FAISS-1488C6?style=flat-square&logoColor=white)](https://github.com/facebookresearch/faiss)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 
 </div>
 
 ---
 
-## 🔥 What is this wizardry?
+## Overview
 
-This isn't your grandfather's search engine. **Voice-RAG MSMARCO-XI** is an ultra-fast, voice-enabled Retrieval-Augmented Generation (RAG) powerhouse! 
+Voice-RAG MSMARCO-XI converts a spoken question in Hindi or English into a grounded, citation-backed answer.
 
-1. **🗣️ Speak:** You ask a question in Hindi (or English) via your microphone.
-2. **📝 Transcribe:** Groq's insanely fast Whisper STT instantly turns your voice into text.
-3. **🧠 Retrieve:** A quantized ONNX embedder and a blazingly fast FAISS vector search scour through hundreds of thousands of passages from the ai4bharat/MSMARCO-XI dataset.
-4. **💡 Generate:** Llama 3.1 (via Groq) synthesizes a perfectly grounded answer and hands it back to you.
+The system transcribes speech with Whisper, embeds the resulting query using an int8-quantized ONNX model on CPU, retrieves the most semantically relevant passages from the [`ai4bharat/MSMARCO-XI`](https://huggingface.co/datasets/ai4bharat/MSMARCO-XI) corpus with FAISS, and asks Llama 3.1 to answer using only the retrieved evidence.
 
-No hallucinations. Strict citations. Lightning-fast response times. 💥
+Every stage is guarded. When retrieval confidence is low, or when the generated response is not supported by the retrieved passages, the system declines to answer instead of guessing.
 
----
+## Key capabilities
 
-## 🏗️ The Architecture of Champions
+- **Voice-first interface.** Gradio handles microphone capture; Groq-hosted Whisper handles low-latency speech-to-text.
+- **Cross-lingual retrieval.** Sentence-Transformers embeddings map Hindi and English queries into a shared vector space, so a Hindi question can retrieve English evidence and the reverse.
+- **CPU-only inference.** The embedding model is exported through Optimum to ONNX and quantized to int8, removing the need for a GPU at query time.
+- **In-process vector search.** A FAISS FlatIP index is held in memory, eliminating network round trips from the hot path.
+- **Enforced groundedness.** Answers must cite retrieved passages. Unsupported output is blocked before it reaches the user.
+- **Predictable latency.** The full retrieval and generation path completes in roughly 100 ms at the median on the reference setup.
+
+## Architecture
 
 ```mermaid
-graph TD;
-    A[🎙️ Voice Input] -->|Whisper STT| B(Text Query)
-    B --> C[🧠 ONNX Embedder <br> MiniLM int8 CPU]
-    B --> D[🛡️ Input Safety Guardrail]
-    C --> E[🔍 FAISS Vector Search <br> in-process FlatIP]
-    E --> F[🚧 Retrieval Gate Guardrail]
-    F --> G[🚀 Groq Generator <br> Llama 3.1 8B]
-    G --> H[✅ Groundedness Guardrail]
-    H --> I[🎉 Final Output & Citations]
+flowchart TD
+    A[Voice input] -->|Whisper STT| B[Text query]
+    B --> D[Input safety guardrail]
+    D --> C[ONNX embedder<br/>MiniLM int8, CPU]
+    C --> E[FAISS vector search<br/>in-process FlatIP]
+    E --> F[Retrieval gate]
+    F --> G[Groq generator<br/>Llama 3.1 8B]
+    G --> H[Groundedness check]
+    H --> I[Answer with citations]
 ```
 
----
+### Pipeline stages
 
-## 🛠️ The Ultimate Tech Stack
+1. **Capture and transcribe.** Audio is recorded in the browser and transcribed by Whisper via the Groq API.
+2. **Screen.** The transcript passes through concurrent safety routines that reject malicious or out-of-scope input.
+3. **Embed.** The query is encoded by the quantized MiniLM ONNX model into a dense vector.
+4. **Retrieve.** FAISS performs inner-product similarity search across the indexed MSMARCO-XI passages.
+5. **Gate.** Results below the configured similarity threshold stop the request before any tokens are generated.
+6. **Generate.** Llama 3.1 8B, served by Groq, composes an answer constrained to the retrieved context.
+7. **Verify and return.** The response is checked for citation coverage, then returned alongside its source passages.
 
-We didn't just build an app; we forged a weapon of mass information.
+## Technology stack
 
-| Component | Tech | Why it's Awesome 🚀 |
+| Layer | Technology | Role |
 |---|---|---|
-| **API Framework** | FastAPI + Uvicorn | Async native. Built for absolute maximum throughput. |
-| **Validation** | Pydantic v2 | Strict schema enforcement. No garbage in, no garbage out. |
-| **UI** | Gradio | Sleek, out-of-the-box microphone integration. |
-| **Data Engine** | Datasets + Polars | Out-of-core parquet operations. Data wrangling on steroids. |
-| **Embeddings** | Sentence-Transformers | Cross-lingual magic natively supporting English and Hindi. |
-| **Quantization** | Optimum [ONNX] | Shoved an LLM into an int8 box to make CPU inference fly! 🦅 |
-| **Vector DB** | FAISS-CPU | In-memory similarity search with zero network latency overhead. |
-| **Resilience** | Tenacity | Bulletproof retry logic because the internet is chaotic. |
+| API framework | FastAPI and Uvicorn | Fully async request handling for high throughput |
+| Validation | Pydantic v2 | Strict schema enforcement on every request and response |
+| Interface | Gradio | Browser-based UI with built-in microphone support |
+| Data processing | Datasets and Polars | Out-of-core Parquet operations during corpus preparation |
+| Embeddings | Sentence-Transformers | Cross-lingual encoder covering English and Hindi |
+| Optimization | Optimum with ONNX Runtime | int8 quantization for fast CPU inference |
+| Vector search | FAISS (CPU) | In-memory similarity search with no network overhead |
+| Reliability | Tenacity | Retry and backoff logic around external API calls |
 
----
+## Guardrails
 
-## 🛡️ Unbreakable Guardrails
+| Guardrail | Trigger | Behaviour |
+|---|---|---|
+| Input safety | Malicious or unsafe query content | Request is rejected before embedding |
+| Retrieval gate | Top similarity score below `0.35` | Request is refused rather than answered speculatively |
+| Groundedness check | Answer lacks a citation to a retrieved passage | Output is blocked and not returned |
 
-We don't trust LLMs to just run wild. We put them in a straightjacket of truth:
-1. 🛑 **Input Safety:** Concurrent routines scan your queries for malicious intent.
-2. 📉 **Retrieval Gate:** If the semantic match score is below `0.35`, the system refuses to guess. We only deal in facts.
-3. 🎯 **Strict Groundedness:** If the LLM doesn't explicitly cite a retrieved passage, or if it hallucinates an answer, the output is blocked. 
+The retrieval threshold is deliberately conservative. A refusal is treated as a correct outcome when the corpus does not contain a supporting passage.
 
----
+## Performance
 
-## ⚡ Speed & Latency Benchmarks
-
-We squeezed every drop of performance out of this pipeline. Measured over 200 consecutive requests:
+Measured over 200 consecutive requests on the reference configuration.
 
 | Stage | P50 | P99 |
-|---|---|---|
-| **Query Embedding** | `15.62ms` | `23.36ms` |
-| **FAISS Search** | `1.00ms` | `2.00ms` |
-| **LLM Generator** | `81.33ms` | `95.84ms` |
-| **🔥 Total Hot Path** | **`98.96ms`** | **`120.30ms`** |
+|---|---:|---:|
+| Query embedding | 15.62 ms | 23.36 ms |
+| FAISS search | 1.00 ms | 2.00 ms |
+| LLM generation | 81.33 ms | 95.84 ms |
+| **Total hot path** | **98.96 ms** | **120.30 ms** |
 
-*Yes, you read that right. Full RAG pipeline in under 100 milliseconds.* 🤯
+Figures exclude speech-to-text and depend on host hardware, corpus size, and network conditions between the service and the Groq API. Re-run the benchmark in your own environment before quoting these numbers.
 
----
+## Getting started
 
-## 💻 How to Unleash the Beast Locally
+### Prerequisites
 
-Ready to run this on your own machine? 
+- Python 3.10 or newer
+- A [Groq API key](https://console.groq.com/)
+- A working microphone and a browser that permits microphone access
 
-**1. Clone and prep the environment:**
+### Installation
+
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-**2. Give it the keys to the kingdom:**
+### Configuration
+
 ```bash
-export GROQ_API_KEY="your_groq_api_key_here"
+export GROQ_API_KEY="your_groq_api_key"
 ```
 
-**3. IGNITE! 🚀**
+| Variable | Required | Description |
+|---|---|---|
+| `GROQ_API_KEY` | Yes | Authenticates both the Whisper transcription and Llama 3.1 generation calls |
+
+Additional tunables, including the retrieval similarity threshold (`0.35` by default) and the number of passages retrieved per query, are defined in the application configuration.
+
+### Running locally
+
 ```bash
 python run.py
 ```
-*Open your browser, allow microphone access, and start talking!*
 
----
+Open the URL printed in the terminal, grant microphone access, and ask a question.
 
-## 🚀 Deploying to the Cloud (Hugging Face Spaces)
+## Deployment on Hugging Face Spaces
 
-1. Create a new HF Space and choose **Gradio**.
-2. Push this repo to your Space.
-3. Add your `GROQ_API_KEY` to the Space Secrets.
+1. Create a new Space and select the **Gradio** SDK.
+2. Push this repository to the Space.
+3. Add `GROQ_API_KEY` under **Settings > Repository secrets**.
 4. Set `run.py` as the entry point.
-5. Watch the magic happen globally! 🌍
+5. Wait for the build to finish, then open the Space.
 
----
-*Built with ❤️, ☕, and an obsession for low latency.*
+The first request after a cold start includes index loading time and will be slower than the benchmarks above.
+
+## Acknowledgements
+
+- [`ai4bharat/MSMARCO-XI`](https://huggingface.co/datasets/ai4bharat/MSMARCO-XI) for the multilingual passage corpus
+- [Groq](https://groq.com/) for low-latency Whisper and Llama 3.1 inference
+- [FAISS](https://github.com/facebookresearch/faiss) and [ONNX Runtime](https://onnxruntime.ai/) for the retrieval and embedding layers
+
+## License
+
+Add a `LICENSE` file at the repository root and reference it here.
