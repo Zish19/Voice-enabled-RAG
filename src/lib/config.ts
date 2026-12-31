@@ -4,7 +4,7 @@ export interface AppConfig {
   groqSttUrl: string;
   groqModel: string;
   groqSttModel: string;
-  hfToken: string;
+  jinaApiKey: string;
   embeddingModel: string;
   embeddingApiUrl: string;
   supabaseUrl: string;
@@ -28,11 +28,7 @@ function parseNumber(raw: string | undefined, fallback: number, min: number, max
 }
 
 export function getConfig(): AppConfig {
-  const embeddingModel =
-    process.env.EMBEDDING_MODEL?.trim() ||
-    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2";
-
-  const defaultEmbedUrl = `https://router.huggingface.co/hf-inference/models/${embeddingModel}/pipeline/feature-extraction`;
+  const embeddingModel = process.env.EMBEDDING_MODEL?.trim() || "jina-embeddings-v3";
 
   return {
     groqApiKey: process.env.GROQ_API_KEY?.trim() || "",
@@ -43,9 +39,9 @@ export function getConfig(): AppConfig {
     groqModel:
       process.env.GROQ_MODEL?.trim() || process.env.LLM_MODEL?.trim() || "openai/gpt-oss-20b",
     groqSttModel: process.env.GROQ_STT_MODEL?.trim() || "whisper-large-v3-turbo",
-    hfToken: process.env.HF_TOKEN?.trim() || "",
+    jinaApiKey: process.env.JINA_API_KEY?.trim() || "",
     embeddingModel,
-    embeddingApiUrl: process.env.EMBEDDING_API_URL?.trim() || defaultEmbedUrl,
+    embeddingApiUrl: process.env.EMBEDDING_API_URL?.trim() || "https://api.jina.ai/v1/embeddings",
     supabaseUrl:
       process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim() || "",
     supabaseAnonKey:
@@ -65,7 +61,7 @@ export function getConfig(): AppConfig {
 export function getMissingEnvKeys(config: AppConfig = getConfig()): string[] {
   const missing: string[] = [];
   if (!config.groqApiKey) missing.push("GROQ_API_KEY");
-  if (!config.hfToken) missing.push("HF_TOKEN");
+  if (!config.jinaApiKey) missing.push("JINA_API_KEY");
   if (!config.supabaseUrl) missing.push("NEXT_PUBLIC_SUPABASE_URL");
   if (!config.supabaseAnonKey && !config.supabaseServiceRoleKey) {
     missing.push("NEXT_PUBLIC_SUPABASE_ANON_KEY");

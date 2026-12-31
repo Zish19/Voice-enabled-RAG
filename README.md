@@ -12,7 +12,7 @@ flowchart TD
     B -->|Audio only| C[Groq Whisper<br/>whisper-large-v3-turbo]
     C --> D[Input Safety Check]
     B -->|Text| D
-    D --> E[Hugging Face Router<br/>paraphrase-multilingual-MiniLM-L12-v2]
+    D --> E[Jina AI Embeddings<br/>jina-embeddings-v3, 384-dim]
     E --> F[Supabase pgvector<br/>match_passages RPC]
     F --> G[Retrieval Confidence Gate]
     G --> H[Groq Chat Completion<br/>openai/gpt-oss-20b]
@@ -70,7 +70,7 @@ Copy `.env.example` to `.env.local` for local runs, and configure the same varia
 | Variable | Required | Used for | Where to get it |
 |---|---|---|---|
 | `GROQ_API_KEY` | Yes | Whisper STT (`whisper-large-v3-turbo`) and LLM generation (`openai/gpt-oss-20b`) | https://console.groq.com/keys |
-| `HF_TOKEN` | Yes | Runtime query embeddings via Hugging Face Inference Providers (`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`, 384-dim) | https://huggingface.co/settings/tokens (enable Inference Providers permission) |
+| `JINA_API_KEY` | Yes | Multilingual 384-dim embeddings (`jina-embeddings-v3`, `retrieval.query` at query time, `retrieval.passage` when seeding) | https://jina.ai/embeddings/ (free tier, no card required) |
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL for `pgvector` search and optional query logging | Supabase Dashboard > Project Settings > API |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Public read-only access to `public.passages` and `match_passages` | Supabase Dashboard > Project Settings > API |
 | `SUPABASE_SERVICE_ROLE_KEY` | Recommended | Required for `yarn seed` and server-side `query_logs` history (never exposed to browser) | Supabase Dashboard > Project Settings > API |
@@ -79,8 +79,8 @@ Optional tunables (defaults shown):
 
 - `GROQ_MODEL=openai/gpt-oss-20b`
 - `GROQ_STT_MODEL=whisper-large-v3-turbo`
-- `EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`
-- `EMBEDDING_API_URL` (override if self-hosting TEI or another compatible endpoint)
+- `EMBEDDING_MODEL=jina-embeddings-v3`
+- `EMBEDDING_API_URL` (override if using another OpenAI-compatible embeddings endpoint)
 - `RETRIEVAL_THRESHOLD=0.35`
 - `TOP_K=5`
 - `LLM_TIMEOUT_SECONDS=15`
@@ -98,11 +98,13 @@ Optional tunables (defaults shown):
 yarn seed:export
 ```
 
-4. Upload the exported rows into Supabase (requires `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`):
+4. Re-embed the 5,025 passages with Jina AI (`retrieval.passage`, 384-dim) and upload them into Supabase (requires `JINA_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`):
 
 ```bash
 yarn seed
 ```
+
+To upload precomputed `paraphrase-multilingual-MiniLM-L12-v2` vectors from the JSONL file instead, pass `yarn seed --use-file-embeddings`.
 
 Note: `data/processed/corpus.parquet` contains 246,136 unique passages from `ai4bharat/MSMARCO-XI`. The prebuilt `data/processed/index.faiss` indexes a 5,025-passage evaluation subset (all eval-relevant passages plus sampled passages).
 
@@ -113,7 +115,7 @@ Prerequisites: Node.js 20+, Yarn 1.22+, and Python 3.10+ (only for seed export, 
 ```bash
 yarn install --frozen-lockfile
 cp .env.example .env.local
-# fill in GROQ_API_KEY, HF_TOKEN, and Supabase variables
+# fill in GROQ_API_KEY, JINA_API_KEY, and Supabase variables
 yarn dev
 ```
 
@@ -135,7 +137,7 @@ yarn style
 1. Run the Supabase migration and `yarn seed` first so `public.passages` contains the 5,025 indexed vectors.
 2. Import this GitHub repository into Vercel.
 3. Vercel detects `nextjs` from `vercel.json` and runs `yarn install --frozen-lockfile` and `yarn build`.
-4. Add `GROQ_API_KEY`, `HF_TOKEN`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in Vercel Environment Variables.
+4. Add `GROQ_API_KEY`, `JINA_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in Vercel Environment Variables.
 5. Deploy. Check `/api/health` after deployment to confirm all required variables are present.
 
 ## Guardrails
@@ -164,7 +166,7 @@ Latency (`python/benchmarks/latency_results.md`, 200 queries on local FAISS + ON
 | FAISS Search | 0.85ms | 0.87ms | 0.95ms | 1.06ms | 1.08ms |
 | Total Hot Path | 685.23ms | 786.81ms | 882.83ms | 1017.83ms | 1220.46ms |
 
-Cloud Vercel + Hugging Face Router + Supabase latency will differ based on network round trips and cold starts. Re-run `python python/benchmarks/run_latency.py https://your-app.vercel.app/api/rag` after deploying to measure your environment.
+Cloud Vercel + Jina AI + Supabase latency will differ based on network round trips and cold starts. Re-run `python python/benchmarks/run_latency.py https://your-app.vercel.app/api/rag` after deploying to measure your environment.
 
 ## Optional local Python API
 

@@ -7,29 +7,6 @@ function isNumberArray(value: unknown): value is number[] {
   return Array.isArray(value) && value.every((n) => typeof n === "number" && Number.isFinite(n));
 }
 
-function meanPool(matrix: number[][]): number[] {
-  if (matrix.length === 0) {
-    throw new RAGError(ErrorType.EMBED_FAIL, "Empty token embedding matrix.", 502);
-  }
-  const dim = matrix[0].length;
-  if (dim === 0) {
-    throw new RAGError(ErrorType.EMBED_FAIL, "Zero-width embedding vector.", 502);
-  }
-  const pooled = new Array<number>(dim).fill(0);
-  for (const row of matrix) {
-    if (row.length !== dim) {
-      throw new RAGError(ErrorType.EMBED_FAIL, "Inconsistent embedding row dimensions.", 502);
-    }
-    for (let i = 0; i < dim; i++) {
-      pooled[i] += row[i];
-    }
-  }
-  for (let i = 0; i < dim; i++) {
-    pooled[i] /= matrix.length;
-  }
-  return pooled;
-}
-
 export function normalizeVector(vector: number[]): number[] {
   let sumSq = 0;
   for (const v of vector) {
@@ -42,43 +19,34 @@ export function normalizeVector(vector: number[]): number[] {
   return vector.map((v) => v / norm);
 }
 
-/**
- * Parses 1D [dim], 2D [seq, dim], or 3D [1, seq, dim] feature-extraction responses
- * into a single L2-normalized embedding vector.
- */
-export function parseFeatureExtractionOutput(payload: unknown): number[] {
-  let rawVector: number[];
+interface OpenAIEmbeddingPayload {
+  data?: Array<{
+    embedding?: unknown;
+    index?: number;
+  }>;
+}
 
-  if (isNumberArray(payload)) {
-    rawVector = payload;
-  } else if (Array.isArray(payload) && payload.length > 0 && isNumberArray(payload[0])) {
-    const matrix = payload as number[][];
-    rawVector = matrix.length === 1 ? matrix[0] : meanPool(matrix);
-  } else if (
-    Array.isArray(payload) &&
-    payload.length > 0 &&
-    Array.isArray(payload[0]) &&
-    (payload[0] as unknown[]).length > 0 &&
-    isNumberArray((payload[0] as unknown[])[0])
-  ) {
-    rawVector = meanPool(payload[0] as number[][]);
-  } else {
+/**
+ * Parses OpenAI-compatible embeddings API responses (such as Jina AI /v1/embeddings)
+ * into a single L2-normalized 384-dim vector.
+ */
+export function parseEmbeddingsOutput(payload: unknown): number[] {
+  const first = (payload as OpenAIEmbeddingPayload | null)?.data?.[0]?.embedding;
+  if (!isNumberArray(first)) {
     throw new RAGError(
       ErrorType.EMBED_FAIL,
       "Unexpected embedding response format from provider.",
       502,
     );
   }
-
-  if (rawVector.length !== EXPECTED_EMBEDDING_DIM) {
+  if (first.length !== EXPECTED_EMBEDDING_DIM) {
     throw new RAGError(
       ErrorType.EMBED_FAIL,
-      `Embedding dimension mismatch: expected ${EXPECTED_EMBEDDING_DIM}, got ${rawVector.length}.`,
+      `Embedding dimension mismatch: expected ${EXPECTED_EMBEDDING_DIM}, got ${first.length}.`,
       502,
     );
   }
-
-  return normalizeVector(rawVector);
+  return normalizeVector(first);
 }
 
 export async function embedQuery(text: string, config: AppConfig): Promise<number[]> {
@@ -86,8 +54,8 @@ export async function embedQuery(text: string, config: AppConfig): Promise<numbe
   if (!cleaned) {
     throw new RAGError(ErrorType.EMBED_FAIL, "Cannot embed empty query.", 400);
   }
-  if (!config.hfToken) {
-    throw new RAGError(ErrorType.CONFIG_ERROR, "HF_TOKEN is not configured.", 500);
+  if (!config.jinaApiKey) {
+    throw new RAGError(ErrorType.CONFIG_ERROR, "JINA_API_KEY is not configured.", 500);
   }
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -95,12 +63,15 @@ export async function embedQuery(text: string, config: AppConfig): Promise<numbe
       const response = await fetch(config.embeddingApiUrl, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${config.hfToken}`,
+          Authorization: `Bearer ${config.jinaApiKey}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          inputs: cleaned,
-          options: { wait_for_model: true },
+          model: config.embeddingModel,
+          task: "retrieval.query",
+          dimensions: EXPECTED_EMBEDDING_DIM,
+          normalized: true,
+          input: [cleaned],
         }),
         signal: AbortSignal.timeout(config.embedTimeoutMs),
       });
@@ -120,7 +91,7 @@ export async function embedQuery(text: string, config: AppConfig): Promise<numbe
       }
 
       const payload: unknown = await response.json();
-      return parseFeatureExtractionOutput(payload);
+      return parseEmbeddingsOutput(payload);
     } catch (err: unknown) {
       if (err instanceof RAGError) throw err;
       if (isTimeoutError(err)) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXPECTED_EMBEDDING_DIM, normalizeVector, parseFeatureExtractionOutput } from "@/lib/embed";
+import { EXPECTED_EMBEDDING_DIM, normalizeVector, parseEmbeddingsOutput } from "@/lib/embed";
 import { ErrorType, RAGError } from "@/lib/errors";
 import { extractCitedIds } from "@/lib/generate";
 import { checkGroundedness, checkInputSafety, gateRetrieval } from "@/lib/guardrails";
@@ -56,19 +56,15 @@ describe("guardrails", () => {
 });
 
 describe("embedding parser", () => {
-  it("normalizes 1D, 2D, and 3D responses to unit length", () => {
+  it("parses and normalizes OpenAI-compatible embeddings output", () => {
     const row = Array.from({ length: EXPECTED_EMBEDDING_DIM }, (_, i) => (i === 0 ? 3 : i === 1 ? 4 : 0));
-    const v1 = parseFeatureExtractionOutput(row);
-    const v2 = parseFeatureExtractionOutput([row, row]);
-    const v3 = parseFeatureExtractionOutput([[row, row]]);
+    const vec = parseEmbeddingsOutput({ data: [{ embedding: row, index: 0 }] });
 
-    for (const v of [v1, v2, v3]) {
-      expect(v).toHaveLength(EXPECTED_EMBEDDING_DIM);
-      const norm = Math.sqrt(v.reduce((acc, x) => acc + x * x, 0));
-      expect(norm).toBeCloseTo(1, 5);
-      expect(v[0]).toBeCloseTo(0.6, 5);
-      expect(v[1]).toBeCloseTo(0.8, 5);
-    }
+    expect(vec).toHaveLength(EXPECTED_EMBEDDING_DIM);
+    const norm = Math.sqrt(vec.reduce((acc, x) => acc + x * x, 0));
+    expect(norm).toBeCloseTo(1, 5);
+    expect(vec[0]).toBeCloseTo(0.6, 5);
+    expect(vec[1]).toBeCloseTo(0.8, 5);
   });
 
   it("handles zero vector normalization without NaN", () => {
@@ -76,8 +72,11 @@ describe("embedding parser", () => {
     expect(out.every((v) => Number.isFinite(v))).toBe(true);
   });
 
-  it("rejects mismatched embedding dimensions", () => {
-    expect(() => parseFeatureExtractionOutput([0.1, 0.2])).toThrowError(RAGError);
+  it("rejects mismatched dimensions and malformed payloads", () => {
+    expect(() => parseEmbeddingsOutput({ data: [{ embedding: [0.1, 0.2] }] })).toThrowError(
+      RAGError,
+    );
+    expect(() => parseEmbeddingsOutput({})).toThrowError(RAGError);
   });
 });
 
