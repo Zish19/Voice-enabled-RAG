@@ -1,20 +1,32 @@
-# Secrets and Environments
+# Secrets and environments
 .env
+.env.local
+.env.*.local
 .venv/
 env/
 venv/
 
-# Byte-compiled / cache files
+# Node / Next.js / Vercel
+node_modules/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Python cache
 __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
 
-# Temporary audio and logs
+# Generated seed data, temp audio, logs
+data/processed/supabase_seed.jsonl
 temp_*.wav
 *.log
 scratch/
-# Heavy model binaries (auto-generated on first run)
+
+# Heavy model binaries (auto-generated via scripts/export_onnx.py)
 *.onnx
-pipeline/models/
 models/
+python/pipeline/models/

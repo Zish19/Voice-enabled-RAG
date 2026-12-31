@@ -1,0 +1,10 @@
+{
+  "framework": "nextjs",
+  "installCommand": "yarn install --frozen-lockfile",
+  "buildCommand": "yarn build",
+  "functions": {
+    "src/app/api/rag/route.ts": {
+      "maxDuration": 30
+    }
+  }
+}
