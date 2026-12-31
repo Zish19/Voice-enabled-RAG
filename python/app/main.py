@@ -221,10 +221,3 @@ async def voice_rag(
                 os.remove(temp_audio_path)
             except OSError:
                 pass
-
-
-if os.environ.get("ENABLE_GRADIO") == "1":
-    import gradio as gr
-    from app.ui import demo
-
-    app = gr.mount_gradio_app(app, demo, path="/ui")

@@ -191,15 +191,13 @@ yarn style        # Scans code, SQL, and docs for emojis, en/em dashes, and fill
 
 ## Offline Python pipeline and benchmarks
 
-The local FastAPI backend, legacy Gradio UI, corpus scripts, and evaluation benchmarks live under `python/`:
+The local FastAPI backend, corpus scripts, and evaluation benchmarks live under `python/`:
 
 ```bash
 pip install -r python/requirements.txt
 python scripts/export_onnx.py
 python python/run.py
 ```
-
-Set `ENABLE_GRADIO=1` to mount the legacy Gradio UI at `/ui`.
 
 Previous offline chunking comparison (`python/benchmarks/chunking_results.md`, 5,000-passage sample):
 
@@ -255,7 +253,7 @@ python python/benchmarks/run_latency.py https://your-app.vercel.app/api/rag
 │   ├── export_onnx.py             # Quantized ONNX exporter for local Python use
 │   └── style_lint.py              # Enforces plain, concise repo style
 ├── data/processed/                # MSMARCO-XI corpus, FAISS index, eval and latency splits
-├── python/                        # Local FastAPI/Gradio API, pipeline modules, benchmarks
+├── python/                        # Local FastAPI API, pipeline modules, benchmarks
 ├── tests/                         # Vitest (ts/) and Pytest suites
 ├── package.json
 ├── yarn.lock
