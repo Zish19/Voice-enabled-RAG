@@ -13,8 +13,14 @@ if PYTHON_ROOT not in sys.path:
 from harness.error import ErrorType, RAGException
 from harness.schemas import GenerateResponse, Passage, RetrieveRequest, RetrieveResponse
 from pipeline.embed import mean_pool_and_normalize
-from pipeline.generate import extract_cited_ids
+from pipeline.generate import detect_query_language, extract_cited_ids
 from pipeline.guardrails import Guardrails
+
+
+def test_detect_query_language():
+    assert detect_query_language("What do food scientists use to study food?") == "en"
+    assert detect_query_language("वैज्ञानिक क्या उपयोग करते हैं") == "hi"
+    assert detect_query_language("12345") == "en"
 
 
 def test_extract_cited_ids_avoids_substring_false_positives():

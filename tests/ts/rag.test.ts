@@ -1,10 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { EXPECTED_EMBEDDING_DIM, normalizeVector, parseEmbeddingsOutput } from "@/lib/embed";
 import { ErrorType, RAGError } from "@/lib/errors";
-import { extractCitedIds } from "@/lib/generate";
+import { detectQueryLanguage, extractCitedIds } from "@/lib/generate";
 import { checkGroundedness, checkInputSafety, gateRetrieval } from "@/lib/guardrails";
 import { JsonRagRequestSchema } from "@/lib/schemas";
 import { normalizePassageRows } from "@/lib/supabase";
+
+describe("language detection", () => {
+  it("routes English queries to English and Hindi queries to Hindi", () => {
+    expect(detectQueryLanguage("What do food scientists use to study food?")).toBe("en");
+    expect(detectQueryLanguage("वैज्ञानिक क्या उपयोग करते हैं")).toBe("hi");
+    expect(detectQueryLanguage("Meniere रोग के लक्षण")).toBe("hi");
+    expect(detectQueryLanguage("What is मेनियर रोग?")).toBe("en");
+    expect(detectQueryLanguage("12345")).toBe("en");
+  });
+});
 
 describe("citation extraction", () => {
   it("ignores bare numeric substrings and matches explicit Passage ID citations", () => {
