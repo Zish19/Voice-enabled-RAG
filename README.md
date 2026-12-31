@@ -36,7 +36,7 @@ flowchart TD
 │   │   └── VoiceRagClient.tsx     # Minimal text input + microphone recorder UI
 │   └── lib/
 │       ├── config.ts              # Env parsing and readiness checks
-│       ├── embed.ts               # 384-dim feature extraction with mean pooling and L2 norm
+│       ├── embed.ts               # Jina AI /v1/embeddings client (384-dim, normalized)
 │       ├── errors.ts              # Error codes, RAGError, retry helpers
 │       ├── generate.ts            # Groq completion and strict citation extraction
 │       ├── guardrails.ts          # Safety regexes, retrieval gate, groundedness check
@@ -49,7 +49,7 @@ flowchart TD
 │   └── migrations/0001_init.sql   # pgvector extension, passages, query_logs, match_passages, RLS
 ├── scripts/
 │   ├── export-supabase-seed.py    # Extracts indexed passages + 384-dim vectors from FAISS to JSONL
-│   ├── seed-supabase.ts           # Upserts exported JSONL rows into public.passages
+│   ├── seed-supabase.ts           # Re-embeds passages with Jina AI and upserts into public.passages
 │   ├── export_onnx.py             # Exports quantized ONNX embedding model for local Python use
 │   └── style_lint.py              # Blocks emojis, en/em dashes, and filler phrases
 ├── data/processed/                # Preprocessed MSMARCO-XI corpus, FAISS index, eval splits
@@ -71,9 +71,9 @@ Copy `.env.example` to `.env.local` for local runs, and configure the same varia
 |---|---|---|---|
 | `GROQ_API_KEY` | Yes | Whisper STT (`whisper-large-v3-turbo`) and LLM generation (`openai/gpt-oss-20b`) | https://console.groq.com/keys |
 | `JINA_API_KEY` | Yes | Multilingual 384-dim embeddings (`jina-embeddings-v3`, `retrieval.query` at query time, `retrieval.passage` when seeding) | https://jina.ai/embeddings/ (free tier, no card required) |
-| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL for `pgvector` search and optional query logging | Supabase Dashboard > Project Settings > API |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Public read-only access to `public.passages` and `match_passages` | Supabase Dashboard > Project Settings > API |
-| `SUPABASE_SERVICE_ROLE_KEY` | Recommended | Required for `yarn seed` and server-side `query_logs` history (never exposed to browser) | Supabase Dashboard > Project Settings > API |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project base URL (without `/rest/v1/`) | Supabase Dashboard > Project Settings > API |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Public read-only access to `public.passages` and `match_passages` (`sb_publishable_...` or anon key) | Supabase Dashboard > Project Settings > API |
+| `SUPABASE_SERVICE_ROLE_KEY` | Recommended | Required for `yarn seed` and server-side `query_logs` history (`sb_secret_...` or service role key, server only) | Supabase Dashboard > Project Settings > API |
 
 Optional tunables (defaults shown):
 
@@ -167,6 +167,13 @@ Latency (`python/benchmarks/latency_results.md`, 200 queries on local FAISS + ON
 | Total Hot Path | 685.23ms | 786.81ms | 882.83ms | 1017.83ms | 1220.46ms |
 
 Cloud Vercel + Jina AI + Supabase latency will differ based on network round trips and cold starts. Re-run `python python/benchmarks/run_latency.py https://your-app.vercel.app/api/rag` after deploying to measure your environment.
+
+Sample local production build timings (`next start` -> Jina AI -> Supabase -> Groq `openai/gpt-oss-20b`):
+
+| Query | Top score | Embed | Retrieve | Generate | Total |
+|---|---:|---:|---:|---:|---:|
+| Hindi (`वैज्ञानिक क्या उपयोग करते हैं`) | 0.551 | 569.22ms | 633.50ms | 502.66ms | 1705.82ms |
+| English cross-lingual (Northwood 2010 population) | 0.665 | 477.32ms | 204.50ms | 445.82ms | 1127.85ms |
 
 ## Optional local Python API
 

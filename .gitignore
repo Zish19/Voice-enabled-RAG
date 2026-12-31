@@ -1,18 +1,24 @@
 # Secrets and environments
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.pem
+*.key
 .venv/
 env/
 venv/
 
-# Node / Next.js / Vercel
+# Node / Next.js / Vercel / Supabase CLI
 node_modules/
 .next/
 out/
 .vercel/
+coverage/
+.eslintcache
 *.tsbuildinfo
 next-env.d.ts
+supabase/.temp/
+supabase/.branches/
 
 # Python cache
 __pycache__/
@@ -22,7 +28,7 @@ __pycache__/
 
 # Generated seed data, temp audio, logs
 data/processed/supabase_seed.jsonl
-temp_*.wav
+temp_*
 *.log
 scratch/
 
@@ -30,3 +36,7 @@ scratch/
 *.onnx
 models/
 python/pipeline/models/
+
+# OS files
+.DS_Store
+Thumbs.db
