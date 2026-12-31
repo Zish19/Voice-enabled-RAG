@@ -3,6 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HealthResponse, HistoryEntry, RAGResponse, RAGTimings } from "@/lib/schemas";
 
+const SAMPLE_QUESTIONS = [
+  "What do food scientists use to study food?",
+  "What are the symptoms of Meniere's disease?",
+  "What is a histogram chart?",
+  "बच्चा किस उम्र में अकेले घर पर हो सकता है",
+  "बैटरी क्या है और यह कैसे काम करती है",
+  "इन्सेलबर्ग भूगोल परिभाषा",
+];
+
 function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
@@ -307,6 +316,33 @@ export function VoiceRagClient() {
               </button>
             </>
           )}
+        </div>
+
+        <div className="space-y-1.5 pt-1">
+          <p className="text-xs" style={{ color: "var(--muted)" }}>
+            Sample questions
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {SAMPLE_QUESTIONS.map((sample) => (
+              <button
+                key={sample}
+                type="button"
+                disabled={loading || recording}
+                onClick={() => {
+                  setQueryText(sample);
+                  void submitRequest({ text: sample });
+                }}
+                className="cursor-pointer rounded-md border px-2.5 py-1 text-left text-xs transition hover:border-[var(--fg)] disabled:cursor-not-allowed disabled:opacity-40"
+                style={{
+                  borderColor: "var(--border)",
+                  backgroundColor: "var(--surface)",
+                  color: "var(--fg)",
+                }}
+              >
+                {sample}
+              </button>
+            ))}
+          </div>
         </div>
       </form>
 
